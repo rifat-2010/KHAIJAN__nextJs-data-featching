@@ -14,7 +14,7 @@ const CartButton = ({ food }) => {
     <button
       onClick={handleadd2Cart}
       disabled={inCart}
-      className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-100 disabled:text-gray-400"
+      className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-100 disabled:text-gray-400 cursor-pointer"
     >
       {inCart ? "Added" : "Add to Cart"}
     </button>
