@@ -1,36 +1,101 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Next.js Core Concepts Part 2
 
-## Getting Started
+This project demonstrates key Next.js features, including data fetching, loading UI with skeletons, and client-side state management. The data is sourced from the [Taxi Kitchen API](https://taxi-kitchen-api.vercel.app/#api-routes).
 
-First, run the development server:
+## Data Fetching
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Data fetching in this project is primarily done using server components with `async/await`. This approach allows for fetching data on the server side before the page is rendered and sent to the client.
+
+### API Endpoints
+
+The following API endpoints from the [Taxi Kitchen API](https://taxi-kitchen-api.vercel.app/#api-routes) are used:
+
+- **Get random foods:** `https://taxi-kitchen-api.vercel.app/api/v1/foods/random?search={query}`
+- **Get single food details:** `https://taxi-kitchen-api.vercel.app/api/v1/foods/{id}`
+- **Get all reviews:** `https://taxi-kitchen-api.vercel.app/api/v1/reviews`
+
+### Fetching in Server Components
+
+In `src/app/foods/page.jsx`, a list of foods is fetched based on a search query. The `getFoods` function is an `async` function that uses `fetch` to get the data. The `{ next: { revalidate: 10 } }` option is used for incremental static regeneration, which means the data will be re-fetched at most once every 10 seconds.
+
+```javascript
+const getFoods = async (search) => {
+  const res = await fetch(
+    `https://taxi-kitchen-api.vercel.app/api/v1/foods/random?search=${search}`,
+    { next: { revalidate: 10 } }
+  );
+  const data = await res.json();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  return data.foods || [];
+};
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Dynamic Routes and Static Generation
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+In `src/app/foods/[id]/page.jsx`, we fetch details for a single food item. `generateStaticParams` is used to pre-render the pages for the specified food IDs at build time, improving performance.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```javascript
+export function generateStaticParams() {
+  return [{ id: "52898" }, { id: "52955" }, { id: "52926" }];
+}
+```
 
-## Learn More
+### Client-Side Data Fetching
 
-To learn more about Next.js, take a look at the following resources:
+In `src/app/reviews/page.jsx`, reviews are fetched on the client side using `useEffect` and `useState`. This is useful for data that is not critical for the initial page load or that changes frequently.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```javascript
+"use client";
+import React, { useEffect, useState } from "react";
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+// ...
 
-## Deploy on Vercel
+useEffect(() => {
+    fetch("https://taxi-kitchen-api.vercel.app/api/v1/reviews")
+        .then((res) => res.json())
+        .then((data) => {
+        setReviews(data.reviews || []);
+        setLoading(false);
+        });
+}, []);
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Loading UI and Skeletons
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+To improve user experience during data fetching, this project uses loading skeletons. Next.js automatically shows `loading.jsx` from the same directory when data fetching is in progress in a server component.
+
+-   `src/app/foods/loading.jsx`: This component is shown while the list of foods is being fetched.
+-   `src/app/foods/[id]/loading.jsx`: This component is shown while the details of a single food are being fetched.
+-   `src/app/reviews/ReviewLoading.jsx`: This is a custom loading component used for the client-side fetched reviews.
+
+## State Management
+
+Client-side state management is handled using React's Context API.
+
+### Cart Management
+
+`src/context/CartProvider.jsx` creates a `CartContext` to manage the shopping cart. The `CartProvider` component wraps the application and provides the cart state and an `addToCart` function to all components that need it.
+
+```javascript
+"use client";
+import React, { createContext, useState } from "react";
+
+export const CartContext = createContext();
+const CartProvider = ({ children }) => {
+  const [cart, setCart] = useState([]);
+
+  const addToCart = (item) => {
+    setCart([item, ...cart]);
+  };
+  
+  const cartInfo = {
+    addToCart,
+    cart,
+  };
+  return <CartContext.Provider value={cartInfo}>{children}</CartContext.Provider>;
+};
+
+export default CartProvider;
+```
+
+This allows components like `CartItems.jsx` to access and display the items in the cart without prop drilling.
